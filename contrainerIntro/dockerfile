@@ -1,0 +1,28 @@
+FROM ubuntu:latest AS BUILD_IMAGE
+
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates gzip tar unzip wget \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN wget -O /tmp/2128_tween_agency.zip https://www.tooplate.com/zip-templates/2128_tween_agency.zip \
+    && unzip -q /tmp/2128_tween_agency.zip -d /tmp \
+    && test -d /tmp/2128_tween_agency \
+    && tar -czf /root/tween.tgz -C /tmp/2128_tween_agency .
+
+FROM ubuntu:latest
+
+LABEL project="Marketing"
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends apache2 git gzip tar wget \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=BUILD_IMAGE /root/tween.tgz /tmp/tween.tgz
+RUN test -s /tmp/tween.tgz \
+    && tar -tzf /tmp/tween.tgz >/dev/null \
+    && mkdir -p /var/www/html \
+    && tar -xzf /tmp/tween.tgz -C /var/www/html --no-same-owner \
+    && rm -f /tmp/tween.tgz
+
+CMD ["/usr/sbin/apache2ctl", "-D", "FOREGROUND"]
+VOLUME /var/log/apache2
+WORKDIR /var/www/html/
